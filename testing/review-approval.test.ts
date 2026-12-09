@@ -32,6 +32,7 @@ import { requireAdmin } from "@/lib/auth-session";
 import { commitFiles, ensureStagingBranch, getFile } from "@/lib/github";
 import { updateStatus } from "@/lib/email-status";
 import { getReceivedEmail } from "@/lib/resend";
+import { uploadEmailAsset } from "@/lib/blob-upload";
 
 describe("email approval", () => {
   beforeEach(() => {
@@ -122,5 +123,43 @@ describe("email approval", () => {
     });
     expect(matter(file.content).content).toContain("Body");
     expect(updateStatus).toHaveBeenCalledWith("email-id", "approved", "Admin");
+  });
+
+  it("uploads using the corrected photo details rather than the original email", async () => {
+    const email = await getReceivedEmail("email-id");
+    const form = new FormData();
+    form.set("emailId", "email-id");
+    form.set(
+      "emailText",
+      "!-- start\nPath: races/BenChonzie\nTags: 2026\nLicense: Licensed for display by SHR\n!-- end",
+    );
+
+    await expect(approveEmail({ status: "idle" }, form)).rejects.toThrow("redirected");
+
+    expect(uploadEmailAsset).toHaveBeenCalledWith(email, {
+      path: "races/BenChonzie",
+      folder: "races/BenChonzie",
+      tags: "2026",
+      license: "Licensed for display by SHR",
+    });
+    expect(updateStatus).toHaveBeenCalledWith("email-id", "approved", "Admin");
+  });
+
+  it("uploads photo details recovered from the HTML body", async () => {
+    const email = await getReceivedEmail("email-id");
+    vi.mocked(getReceivedEmail).mockResolvedValue({
+      ...email,
+      text: "Plain text without section markers",
+      html: "<p>!-- start</p><p>Path: races/BenChonzie</p><p>Tags: 2026</p><p>!-- end</p>",
+    });
+    const form = new FormData();
+    form.set("emailId", "email-id");
+
+    await expect(approveEmail({ status: "idle" }, form)).rejects.toThrow("redirected");
+
+    expect(uploadEmailAsset).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "email-id" }),
+      { path: "races/BenChonzie", folder: "races/BenChonzie", tags: "2026" },
+    );
   });
 });

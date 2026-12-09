@@ -217,7 +217,8 @@ export function mergeCalendar(existing: string, incoming: string[]): string {
 export function classifySection(lines: string[]): EmailUpdate {
   const values = parseKeyValues(lines);
   const path = values.file;
-  if (values.folder) return { kind: "blob-upload", values };
+  const folder = values.folder || (!path && values.path);
+  if (folder) return { kind: "blob-upload", values: { ...values, folder } };
   if (!path)
     return { kind: "unrecognised", reason: "No file or folder was specified" };
   const valid = validateContentPath(path);

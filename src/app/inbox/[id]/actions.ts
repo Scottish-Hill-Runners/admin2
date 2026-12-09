@@ -120,8 +120,10 @@ export async function approveEmail(
         status: "error",
         message: "The email text could not be parsed. Correct it and try again.",
       };
-    if (updates.some((update) => update.kind === "blob-upload")) {
-      await uploadEmailAsset(email);
+    const assetUpdate = updates.find((update) => update.kind === "blob-upload");
+    if (assetUpdate) {
+      if (!assetUpdate.values) throw new Error("Asset details are missing");
+      await uploadEmailAsset(email, assetUpdate.values);
       await updateStatus(id, "approved", admin.user.name ?? admin.user.login);
     } else {
       const editable = updates.filter(

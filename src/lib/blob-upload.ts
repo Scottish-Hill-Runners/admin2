@@ -1,7 +1,6 @@
 import { v2 as cloudinary } from "cloudinary";
 import { env } from "@/lib/env";
 import { attachmentBytes, type ReceivedEmail } from "@/lib/resend";
-import { extractSections, parseKeyValues } from "@/lib/email-parse";
 
 function configured() {
   if (
@@ -18,11 +17,11 @@ function configured() {
   });
   return cloudinary;
 }
-export async function uploadEmailAsset(email: ReceivedEmail) {
-  const values = extractSections(email.text ?? "")
-    .map(parseKeyValues)
-    .find((item) => item.folder);
-  if (!values?.folder) throw new Error("No asset folder was specified");
+export async function uploadEmailAsset(
+  email: ReceivedEmail,
+  values: Record<string, string>,
+) {
+  if (!values.folder) throw new Error("No asset folder was specified");
   if (
     !/^(?:races\/[-\w]+|championships\/[-\w]+|clubs\/[-\w]+|documents\/)$/i.test(
       values.folder,

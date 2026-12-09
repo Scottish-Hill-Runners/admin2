@@ -120,6 +120,28 @@ describe("email parsing", () => {
     ).toBe("blob-upload");
   });
 
+  it("recognises the photo submission format with a folded marker", () => {
+    const [update] = classifyEmailBody({
+      text: "\uFEFF\nTo Secretariat for Competitive Fairness:\n\nPlease find attached image(s) for Ben Chonzie Hill Race (BenChonzie) 2026.\n\nI confirm that:\n\n[ ] I am licensing Scottish Hill Runners to display the attached image(s) on its website.\n[ ] If the attached image(s) depict identifiable individuals, I have obtained their permission for SHR to publish them.\n\nI understand that I need to actually attach the image(s) before sending.\n\n!-- If you edit below this line, please be careful, as the formatting ^\nis important --\nPath: races/BenChonzie\nTags: 2026\nLicense: Licensed for display by SHR\n!-- END OF SENSITIVE SECTION\n\nSent from my iPhone",
+    });
+    expect(update).toEqual({
+      kind: "blob-upload",
+      values: {
+        path: "races/BenChonzie",
+        folder: "races/BenChonzie",
+        tags: "2026",
+        license: "Licensed for display by SHR",
+      },
+    });
+  });
+
+  it("keeps a file update as a file when it also contains a Path field", () => {
+    const [update] = classifyEmail(
+      "!-- start\nFile: info/Test.md\nPath: something\n!-- end",
+    );
+    expect(update.kind).toBe("markdown");
+  });
+
   it("captures inline CSV results embedded in the body as a csv-file update", () => {
     const [update] = classifyEmail(
       "!-- start\nFile: races/BenLomond/2026.csv\n\nPosition,Name,Club,Category,Time\n1,Runner,Club,M40,0:45:00\n!-- end",
