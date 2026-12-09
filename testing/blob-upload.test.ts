@@ -30,7 +30,12 @@ describe("email asset upload", () => {
     subject: "Photo",
     created_at: "2026-01-01",
     text: "!-- start\nPath: races/BenChonzie\nTags: 2026\nLicense: Licensed for display by SHR\n!-- end",
-    attachments: [{ id: "attachment-id", filename: "photo.jpg" }],
+    attachments: [
+      { id: "a1", filename: "one.jpg" },
+      { id: "a2", filename: "two.jpg" },
+      { id: "a3", filename: "results.csv" },
+      { id: "a4", filename: "three.jpg" },
+    ],
   };
 
   it("uploads a classified photo to its folder with its tags and license", async () => {
@@ -44,9 +49,10 @@ describe("email asset upload", () => {
     const update = classifyEmailBody(email)[0];
     expect(update.values).toBeDefined();
 
-    await expect(uploadEmailAsset(email, update.values!)).resolves.toEqual({
-      secure_url: "https://example.com/photo.jpg",
-    });
+    await expect(uploadEmailAsset(email, update.values!)).resolves.toEqual(
+      Array(3).fill({ secure_url: "https://example.com/photo.jpg" }),
+    );
+    expect(mocks.uploadStream).toHaveBeenCalledTimes(3);
     expect(mocks.uploadStream).toHaveBeenCalledWith(
       expect.objectContaining({
         folder: "races/BenChonzie",
@@ -55,6 +61,7 @@ describe("email asset upload", () => {
       }),
       expect.any(Function),
     );
+    expect(end).toHaveBeenCalledTimes(3);
     expect(end).toHaveBeenCalledWith(bytes);
   });
 

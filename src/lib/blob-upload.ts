@@ -28,39 +28,47 @@ export async function uploadEmailAsset(
     )
   )
     throw new Error("The asset folder is not allowed");
-  const attachment = email.attachments?.find(
+  const attachments = (email.attachments ?? []).filter(
     (item) => !/\.(csv|xlsx|ods)$/i.test(item.filename),
   );
-  if (!attachment) throw new Error("No image or document attachment was found");
-  const bytes = await attachmentBytes(email.id, attachment);
+  if (!attachments.length)
+    throw new Error("No image or document attachment was found");
   const metadata = {
     title: values.title,
     description: values.description,
     license: values.license,
     individual_permission: values["individual permission"],
   };
-  return new Promise<{ secure_url: string }>((resolve, reject) => {
-    const stream = configured().uploader.upload_stream(
-      {
-        folder: values.folder,
-        tags: values.tags
-          ?.split(",")
-          .map((tag) => tag.trim())
-          .filter(Boolean),
-        use_filename: true,
-        unique_filename: true,
-        context: Object.entries(metadata)
-          .filter(([, value]) => value)
-          .map(([key, value]) => `${key}=${value}`)
-          .join("|"),
-      },
-      (error, result) =>
-        error
-          ? reject(error)
-          : result
-            ? resolve({ secure_url: result.secure_url })
-            : reject(new Error("Asset upload returned no result")),
-    );
-    stream.end(bytes);
-  });
+  const uploadOne = async (attachment: (typeof attachments)[number]) => {
+    const bytes = await attachmentBytes(email.id, attachment);
+    return new Promise<{ secure_url: string }>((resolve, reject) => {
+      const stream = configured().uploader.upload_stream(
+        {
+          folder: values.folder,
+          tags: values.tags
+            ?.split(",")
+            .map((tag) => tag.trim())
+            .filter(Boolean),
+          use_filename: true,
+          unique_filename: true,
+          context: Object.entries(metadata)
+            .filter(([, value]) => value)
+            .map(([key, value]) => `${key}=${value}`)
+            .join("|"),
+        },
+        (error, result) =>
+          error
+            ? reject(error)
+            : result
+              ? resolve({ secure_url: result.secure_url })
+              : reject(new Error("Asset upload returned no result")),
+      );
+      stream.end(bytes);
+    });
+  };
+  // Sequential so a failure stops further uploads and stays within API limits.
+  const results: { secure_url: string }[] = [];
+  for (const attachment of attachments)
+    results.push(await uploadOne(attachment));
+  return results;
 }
