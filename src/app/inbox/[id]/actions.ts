@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth-session";
 import {
@@ -12,6 +13,7 @@ import { getReceivedEmail } from "@/lib/resend";
 import { ensureStagingBranch, getFile, commitFiles } from "@/lib/github";
 import { updateStatus, type EmailStatus } from "@/lib/email-status";
 import { uploadEmailAsset } from "@/lib/blob-upload";
+import { refreshCache, refreshFolders } from "@/lib/asset-cache";
 import { previewEmail, type PreviewedUpdate } from "@/lib/review-preview";
 
 export type ReviewActionState = {
@@ -124,6 +126,19 @@ export async function approveEmail(
     if (assetUpdate) {
       if (!assetUpdate.values) throw new Error("Asset details are missing");
       await uploadEmailAsset(email, assetUpdate.values);
+      // The images are already uploaded, so a failed refresh must not fail the
+      // approval (a retry would upload them again).
+      try {
+        const { folder } = assetUpdate.values;
+        await Promise.all([refreshCache(folder), refreshFolders()]);
+        revalidatePath(`/assets/${folder}`);
+        revalidatePath("/assets");
+      } catch (error) {
+        console.error(
+          "Unable to refresh asset cache after upload",
+          error instanceof Error ? error.message : "unknown error",
+        );
+      }
       await updateStatus(id, "approved", admin.user.name ?? admin.user.login);
     } else {
       const editable = updates.filter(

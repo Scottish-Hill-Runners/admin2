@@ -20,6 +20,11 @@ vi.mock("@/lib/github", () => ({
 vi.mock("@/lib/email-status", () => ({
   updateStatus: vi.fn(),
 }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/asset-cache", () => ({
+  refreshCache: vi.fn(),
+  refreshFolders: vi.fn(),
+}));
 vi.mock("@/lib/blob-upload", () => ({
   uploadEmailAsset: vi.fn(),
 }));
@@ -33,6 +38,7 @@ import { commitFiles, ensureStagingBranch, getFile } from "@/lib/github";
 import { updateStatus } from "@/lib/email-status";
 import { getReceivedEmail } from "@/lib/resend";
 import { uploadEmailAsset } from "@/lib/blob-upload";
+import { refreshCache, refreshFolders } from "@/lib/asset-cache";
 
 describe("email approval", () => {
   beforeEach(() => {
@@ -142,6 +148,8 @@ describe("email approval", () => {
       tags: "2026",
       license: "Licensed for display by SHR",
     });
+    expect(refreshCache).toHaveBeenCalledWith("races/BenChonzie");
+    expect(refreshFolders).toHaveBeenCalled();
     expect(updateStatus).toHaveBeenCalledWith("email-id", "approved", "Admin");
   });
 
