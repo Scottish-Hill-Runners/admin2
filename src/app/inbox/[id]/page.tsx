@@ -1,5 +1,6 @@
 import { requireAdmin } from "@/lib/auth-session";
-import { getReceivedEmail } from "@/lib/resend";
+import { getAttachmentDownloadUrl, getReceivedEmail } from "@/lib/resend";
+import { uploadableAttachments } from "@/lib/blob-upload";
 import { ensureStagingBranch } from "@/lib/github";
 import { previewEmail } from "@/lib/review-preview";
 import { getEmailStatuses, describeEmailStatus } from "@/lib/email-status";
@@ -57,6 +58,9 @@ export default async function EmailReviewPage({ params }: { params: Promise<{ id
         <RawEmailView text={email.text} html={email.html} />
       </main>);
   }
+  const thumbnails = updates.some(({ update }) => update.kind === "blob-upload")
+    ? await attachmentThumbnails(email)
+    : [];
   return (
   <main className="min-h-screen px-6 py-8 md:px-16">
     <BackHomeLink />
@@ -88,6 +92,19 @@ export default async function EmailReviewPage({ params }: { params: Promise<{ id
             {email.text}
           </pre>
         }
+        {update.kind === "blob-upload" && thumbnails.length > 0 &&
+          <ul className="mt-6 flex flex-wrap gap-4">
+            {thumbnails.map(({ filename, url }) => (
+              <li key={filename + url} className="w-40 text-xs">
+                {url
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={url} alt={filename} className="h-40 w-40 border border-[var(--line)] object-cover" />
+                  : <div className="grid h-40 w-40 place-items-center border border-[var(--line)] bg-white/50">No preview</div>}
+                <p className="mt-1 break-all">{filename}</p>
+              </li>
+            ))}
+          </ul>
+        }
       </section>
     ))}
     <ReviewActions
@@ -95,4 +112,25 @@ export default async function EmailReviewPage({ params }: { params: Promise<{ id
       emailText={email.text ?? ""}
       emailId={id} />
   </main>);
+}
+
+const imageFile = /\.(jpe?g|png|gif|webp|avif)$/i;
+
+async function attachmentThumbnails(email: Awaited<ReturnType<typeof getReceivedEmail>>) {
+  return Promise.all(
+    uploadableAttachments(email).map(async (attachment) => {
+      let url: string | undefined;
+      try {
+        if (imageFile.test(attachment.filename)) {
+          if (attachment.content)
+            url = `data:${attachment.content_type ?? "image/jpeg"};base64,${attachment.content}`;
+          else if (attachment.id)
+            url = await getAttachmentDownloadUrl(email.id, attachment.id);
+        }
+      } catch (error) {
+        console.error("Unable to preview attachment", error instanceof Error ? error.message : "unknown error");
+      }
+      return { filename: attachment.filename, url };
+    }),
+  );
 }

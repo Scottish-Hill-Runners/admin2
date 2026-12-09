@@ -17,6 +17,13 @@ function configured() {
   });
   return cloudinary;
 }
+// CSV/spreadsheet attachments are results files, not assets.
+export function uploadableAttachments(email: ReceivedEmail) {
+  return (email.attachments ?? []).filter(
+    (item) => !/\.(csv|xlsx|ods)$/i.test(item.filename),
+  );
+}
+
 export async function uploadEmailAsset(
   email: ReceivedEmail,
   values: Record<string, string>,
@@ -28,9 +35,7 @@ export async function uploadEmailAsset(
     )
   )
     throw new Error("The asset folder is not allowed");
-  const attachments = (email.attachments ?? []).filter(
-    (item) => !/\.(csv|xlsx|ods)$/i.test(item.filename),
-  );
+  const attachments = uploadableAttachments(email);
   if (!attachments.length)
     throw new Error("No image or document attachment was found");
   const metadata = {
