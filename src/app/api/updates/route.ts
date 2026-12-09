@@ -35,7 +35,8 @@ export async function GET() {
           const full = await getReceivedEmail(email.id);
           const parsed = classifyEmailBody(full).find((update) => update.kind !== "unrecognised");
           kind = parsed?.kind;
-          path = parsed?.path;
+          // Asset uploads target a folder rather than a file.
+          path = parsed?.path ?? parsed?.values?.folder;
         } catch (error) {
           console.error("Unable to classify email", email.id, errorDetails(error));
         }
