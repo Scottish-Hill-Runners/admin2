@@ -15,6 +15,59 @@ npm run dev
 
 The implementation specification is maintained in `ADMIN2-SPEC.md` during initial development.
 
+## Services and access register
+
+The authenticated Services page provides a directory, manual maintenance
+checklists, access records and a dashboard of reviews due within 30 days.
+The inventory is a starting point, not verified provider data. Any current
+admin2 user can view and edit it. Each Services request rechecks the GitHub
+login against `ADMIN_GITHUB_LOGINS`, including existing sessions.
+
+The register records names or account identifiers, roles, status and review
+dates; never enter credentials, deploy-hook URLs or recovery codes. Mark
+revoked access as removed rather than deleting its history. Every create and
+update records its actor and before/after values using database triggers. The
+page displays the most recent 50 changes; the database retains the history.
+This is not a tamper-proof security log: database administrators and holders
+of the D1 write token can change data outside the application. Establish a
+retention and access policy for this personal information.
+
+### Configure Cloudflare D1
+
+1. In the intended Cloudflare account, create a dedicated D1 database (for
+   example `shr-services`). Confirm the account, location, plan limits and
+   data handling requirements. Use a separate database for preview/development;
+   never copy production access records into it without approval.
+2. With Wrangler authenticated to the intended account, apply the schema once
+   to the new database from this repository's root:
+
+   ```sh
+   npx wrangler d1 execute shr-services --remote --file=migrations/services/0001_access_register.sql
+   ```
+
+   This initial schema is for an empty database; do not reapply it to an
+   existing register. Confirm the command targets the intended database first.
+3. Create a Cloudflare API token with the D1 permissions needed to query and
+   write in the intended account, scoped as narrowly as Cloudflare permits.
+   D1 permissions may cover more than this database: check the token's actual
+   scope. Do not use the global API key.
+4. In admin2's Vercel environment set `SERVICES_D1_ACCOUNT_ID`,
+   `SERVICES_D1_DATABASE_ID`, and the secret `SERVICES_D1_API_TOKEN`. Use
+   separate values for production and preview, and redeploy admin2. Keep the
+   token out of source control, logs and chat.
+5. Sign in, open Services, add and update a non-sensitive test entry, and
+   confirm the history and review dashboard. Mark the test entry removed.
+   Check that a user removed from the allowlist cannot access Services.
+
+If D1 is unconfigured or unavailable the directory and checklists remain
+visible, but the register displays an error rather than appearing empty.
+Cloudflare outages or D1 limits can therefore prevent register access even
+when admin2 on Vercel remains available. Agree and test an independent recovery
+procedure. D1 [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)
+provides limited point-in-time recovery depending on plan; store any exported
+backup securely, restrict its access, and periodically test restoration.
+This release does not rotate credentials or synchronise provider memberships.
+
 ## Missing results
 
 The review desk's Missing results report compares past calendar dates with the

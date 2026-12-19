@@ -47,6 +47,9 @@ export default async function HomePage() {
           <Link href="/missing-results" className="border-2 border-[var(--ink)] p-5 font-bold">
             Missing results
           </Link>
+          <Link href="/services" className="border-2 border-[var(--ink)] p-5 font-bold">
+            Services
+          </Link>
         </div>
         <form
           action={async () => {

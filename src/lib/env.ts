@@ -33,6 +33,9 @@ const envSchema = z
     FACEBOOK_PAGE_ID: optional,
     FACEBOOK_PAGE_ACCESS_TOKEN: optional,
     FACEBOOK_APP_SECRET: optional,
+    SERVICES_D1_ACCOUNT_ID: optional,
+    SERVICES_D1_DATABASE_ID: optional,
+    SERVICES_D1_API_TOKEN: optional,
     DEV_BYPASS_LOGIN: optional,
     DEV_BYPASS_GITHUB_TOKEN: optional,
   })
