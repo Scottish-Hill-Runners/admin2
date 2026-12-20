@@ -1,103 +1,148 @@
 export const services = [
   {
+    id: "banking",
+    name: "Banking",
+    purpose: "Income and expenditure management.",
+    url: undefined,
+    notes: `TBD: record the bank used by SHR, and who has access.`,
+  },
+  {
+    id: "sientries",
+    name: "SiEntries",
+    purpose: "Managing SHR membership.",
+    url: "https://www.sientries.co.uk/event_series.php?series_id=601",
+    notes: `Annual membership for SHR is managed through SiEntries.`,
+  },
+  {
     id: "cloudflare",
     name: "Cloudflare",
-    purpose: "Public site hosting, deployment and map tile Worker.",
+    purpose: `Public site hosting.`,
     url: "https://dash.cloudflare.com/",
-    steps: [
-      "Confirm the account, public-site project, production branch and whether it uses Pages or Workers Builds.",
-      "For a deploy hook, create a replacement for the production branch and update CLOUDFLARE_DEPLOY_HOOK_URL in the contents repository's Actions secrets.",
-      "Run the contents rebuild workflow and check both the workflow and the resulting Cloudflare deployment before retiring the old hook.",
-      "Build secrets and Worker runtime secrets are separate; identify all consumers and environments before changing either.",
-    ],
+    notes: `Hosts the public site. This is where the DNS for scottishhillrunners.uk points.
+
+* The main Cloudflare worker ("site-builder") is linked to the
+  https://github.com/Scottish-Hill-Runners/site-builder repository,
+  so any code change automatically triggers a rebuild.
+* Changing the https://github.com/Scottish-Hill-Runners/contents repository also triggers a rebuild,
+  in this case via a GitHub workflow.
+  To do this, contents needs a Deploy Hook from Cloudflare, stored as \`CLOUDFLARE_DEPLOY_HOOK_URL\`
+  in the contents repository's Actions secrets.
+* Cloudflare also has a small "shr-os-tiles" worker that secures the API keys for OS Maps and MapTiler
+  (and applies a rate limiter to prevent abuse).
+  The Cloudflare "site-builder" needs environment variables
+  \`OS_TILE_PROXY_URL\` and \`MAPTILER_TILE_PROXY_URL\`
+  set to the URL for this worker (both currently use the same URL).
+* We use a D1 database for recording who has access to the various services.`,
   },
   {
     id: "github",
     name: "GitHub",
-    purpose: "Source repositories, content publishing and admin2 sign-in.",
+    purpose: "Site builder, contents repository and admin sign-in.",
     url: "https://github.com/Scottish-Hill-Runners",
-    steps: [
-      "Identify the owner and every consumer of the build credential used to read the private contents repository.",
-      "Create a replacement with access limited to the contents repository and Contents read-only, subject to organisation approval.",
-      "Update the relevant build secrets, run a fresh build, and confirm the content and live site before revoking the old credential.",
-    ],
+    notes: `This is the heart of the SHR codebase and content management.
+It contains three primary source repositories:
+  
+* https://github.com/Scottish-Hill-Runners/site-builder the code that powers the public site;
+* https://github.com/Scottish-Hill-Runners/contents this is where the site contents lives;
+* https://github.com/Scottish-Hill-Runners/admin2 this site. Manages updates to the contents,
+  and can trigger rebuilds of the public site.
+
+GitHub is also used for authentication for the admin2 site. 
+`,
   },
   {
     id: "vercel",
     name: "Vercel",
-    purpose: "Admin2 hosting, environment variables and its Vercel data stores.",
+    purpose: `Admin2 hosting.`,
     url: "https://vercel.com/dashboard",
-    steps: [
-      "Identify the correct admin2 project, environment and all consumers before changing a setting.",
-      "Update the relevant secret in Vercel, redeploy with the updated environment, and verify the affected admin2 feature.",
-      "Changes to AUTH_SECRET can sign everyone out; arrange a second administrator and test sign-in before proceeding.",
-    ],
+    notes: `This is the main administrative interface for SHR, hosted on Vercel.
+This is where the DNS for admin.scottishhillrunners.uk points
+
+Provides a unified interface for all content updates:
+
+* Processing email updates from Resend.
+* Managing pictures and documents on Cloudinary
+* Refreshing the Facebook feed.
+
+Admin2 uses two Vercel storage databases:
+
+* Global Config Store, for tracking the status of email updates;
+* Blob Store, for caching Cloudinary indexes.
+
+Administrators must have an account on GitHub and be included in the \`ADMIN_GITHUB_LOGINS\` list.
+`,
   },
   {
     id: "fasthosts",
     name: "Fasthosts",
     purpose: "Domain registration and SHR email management.",
     url: "https://www.fasthosts.co.uk/",
-    steps: [
-      "Confirm the account, mailbox, authorised users and connected devices before changing a password.",
-      "Use the appropriate control-panel or mailbox procedure; update authorised users and devices through an approved secure method.",
-      "Test sending and receiving email and verify a second administrator can access the control panel.",
-    ],
+    notes: `The scottishhillrunners.uk domain is managed here.
+Also hosts SHR email accounts.`,
   },
   {
     id: "os-maps",
     name: "OS Maps",
     purpose: "Ordnance Survey map tiles on the public site.",
     url: "https://osdatahub.os.uk/",
-    steps: [
-      "Identify the API project, all consumers and the deployed map proxy before rotating the key.",
-      "OS key regeneration immediately invalidates the previous key and changes the project secret; coordinate the change and possible downtime.",
-      "Update the OS_MAPS_API_KEY Worker runtime secret, then test calendar and route maps. Never put the project secret in a public build variable.",
-    ],
+    notes: `Provides Ordnance Survey map tiles for the public site.
+  Access requires a valid OS Maps API key. The key has no expiry, but if it ever gets compromised
+  regenerate and update the Cloudinary worker using e.g.
+
+  \`npx wrangler@4 secret put OS_MAPS_API_KEY --config workers/os-tiles/wrangler.jsonc\`,
+`,
   },
   {
     id: "maptiler",
     name: "MapTiler",
-    purpose: "Terrain data for route and GPX maps.",
+    purpose: "Terrain data for route maps.",
     url: "https://cloud.maptiler.com/account/keys/",
-    steps: [
-      "Confirm the map proxy is deployed and identify all environments and consumers of the existing key.",
-      "Create a replacement key with restrictions compatible with the Worker, and update the MAPTILER_API_KEY Worker runtime secret.",
-      "Test route and GPX terrain, remove any old public build key, and revoke the old key only after all consumers are verified.",
-    ],
+    notes: `Provides terrain data for route maps on the public site.
+Access requires a valid MapTiler API key. The key has no expiry, but if it ever gets compromised
+regenerate and update the Cloudinary worker using e.g.
+
+  \`npx wrangler@4 secret put MAPTILER_API_KEY --config workers/os-tiles/wrangler.jsonc\``,
   },
   {
-    id: "meta",
-    name: "Facebook / Meta",
-    purpose: "Facebook Page and the public site's Facebook feed.",
+    id: "facebook",
+    name: "Facebook",
+    purpose: "Facebook posts.",
     url: "https://developers.facebook.com/apps/",
-    steps: [
-      "Confirm access to both the SHR Page and the correct Meta app; their permissions are separate.",
-      "With a technical administrator, obtain and privately verify the correct Page access token and its permissions.",
-      "Update FACEBOOK_PAGE_ACCESS_TOKEN in Vercel, redeploy admin2, refresh the feed and check the public site.",
-    ],
+    notes: `The admin2 site can mirror posts on the public site. This requires the following
+environment variables:
+
+* \`FACEBOOK_APP_ID\`
+* \`FACEBOOK_PAGE_ID\`
+* \`FACEBOOK_PAGE_ACCESS_TOKEN\`
+* \`FACEBOOK_APP_SECRET\`.
+
+The \`FACEBOOK_PAGE_ACCESS_TOKEN\` may need periodic refreshing.
+The \`FACEBOOK_APP_SECRET\` would only need updating if it ever got exposed.`,
   },
   {
     id: "resend",
     name: "Resend",
-    purpose: "Incoming content-update email for admin2.",
+    purpose: "Incoming content-update email.",
     url: "https://resend.com/",
-    steps: [
-      "Create a replacement key with the permissions required to read incoming email; a sending-only key is insufficient.",
-      "Update RESEND_API_KEY in the affected admin2 environments, redeploy and verify the inbox with an authorised test.",
-      "Once all consumers work, revoke the old key and test again.",
-    ],
+    notes: `Resend stores update emails for 30 days. The admin2 site reads these,
+keeping track of which emails have been processed using a Vercel Blob store.
+  
+Resend provides an email domain, and the public site picks this up from the
+\`NEXT_PUBLIC_CORRECTIONS_EMAIL_DOMAIN\` environment variable.
+    
+The admin2 site needs \`RESEND_API_KEY\` set as an environment variable,
+in order to read incoming emails.`,
   },
   {
     id: "cloudinary",
     name: "Cloudinary",
     purpose: "Media storage and delivery.",
     url: "https://console.cloudinary.com/",
-    steps: [
-      "Identify the existing key, secret, webhook and all consumers before making a change.",
-      "Create replacement API credentials, update CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET together, and redeploy admin2.",
-      "Check existing images and an authorised media operation before disabling the old credentials.",
-    ],
+    notes: `Stores and delivers media for the public site.
+Read access is public; the public site just needs \`CLOUDINARY_CLOUD_NAME\`.
+
+Admin2 needs an API key with write access (\`CLOUDINARY_WEBHOOK_SECRET\`)
+to be set as an environment variable, in order to upload new assets.`,
   },
 ] as const;
 

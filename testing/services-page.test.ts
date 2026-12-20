@@ -1,3 +1,4 @@
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -7,6 +8,7 @@ vi.mock("@/lib/services-register", () => ({ readServicesRegister: mocks.read }))
 vi.mock("@/app/services/actions", () => ({ saveAccess: vi.fn() }));
 
 import ServicesPage from "@/app/services/page";
+import { ServiceSteps } from "@/components/service-steps";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -48,4 +50,34 @@ it("does not read the register before authorization", async () => {
   mocks.authorize.mockRejectedValue(new Error("not authorized"));
   await expect(ServicesPage()).rejects.toThrow("not authorized");
   expect(mocks.read).not.toHaveBeenCalled();
+});
+
+it("renders Markdown and turns GitHub URLs into badges without changing other links or code", () => {
+  const markdown = `1. **Check** https://github.com/owner/repo.
+2. Visit http://github.com/owner/other and [docs](https://example.com/).
+3. Use \`https://github.com/owner/code\` or https://github.com.example.com/owner/repo.
+4. See [the repository](https://github.com/owner/named).`;
+  const html = renderToStaticMarkup(createElement(ServiceSteps, { markdown }));
+
+  expect(html).toContain("<ol");
+  expect(html.match(/<li>/g)).toHaveLength(4);
+  expect(html).toContain("<strong>Check</strong>");
+  expect(html).toContain('href="https://github.com/owner/repo"');
+  expect(html).toContain('href="http://github.com/owner/other"');
+  expect(html).toContain(">owner/repo</span>");
+  expect(html).toContain(">owner/other</span>");
+  expect(html).toContain(">owner/named</span>");
+  expect(html.match(/<svg /g)).toHaveLength(3);
+  expect(html).toContain('href="https://example.com/"');
+  expect(html).toContain(">docs</a>");
+  expect(html).toContain("<code>https://github.com/owner/code</code>");
+  expect(html).toContain('href="https://github.com.example.com/owner/repo"');
+});
+
+it("renders the service catalog checklist links as GitHub badges", async () => {
+  mocks.read.mockResolvedValue({ access: [], audit: [] });
+  const html = renderToStaticMarkup(await ServicesPage());
+  expect(html).toContain('href="https://github.com/Scottish-Hill-Runners/site-builder"');
+  expect(html).toContain(">Scottish-Hill-Runners/site-builder</span>");
+  expect(html).toContain('href="https://github.com/Scottish-Hill-Runners/contents"');
 });
