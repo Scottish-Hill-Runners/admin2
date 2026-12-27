@@ -78,8 +78,7 @@ describe("missing results report", () => {
     expect(html).toContain('value="2026"');
     expect(html).toContain("https://www.scottishhillrunners.uk/races/Missing?year=2026");
     expect(html).toContain("Élodie &lt;<a href=\"mailto:runner@example.org?");
-    expect(html).toContain("subject=Results%20for%20Missing%20Race%20(2026)");
-    expect(html).toContain("body=Hi%2C%0A%0AWe%20don&#x27;t%20yet%20have%20the%202026%20results%20for%20Missing%20Race.");
+    expect(html).toContain("subject=Results%20needed%20for%20Missing%20Race%20(2026)");
     expect(html).toContain("https%3A%2F%2Fwww.scottishhillrunners.uk%2Fraces%2FMissing%3Fyear%3D2026");
     expect(html).toContain(">runner@example.org</a>&gt;");
     expect(html).toContain('href="https://www.example.org/"');

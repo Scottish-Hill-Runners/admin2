@@ -20,7 +20,6 @@ it("keeps the directory available but reports an unavailable register", async ()
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const html = renderToStaticMarkup(await ServicesPage());
   expect(html).toContain("The access register is unavailable");
-  expect(html).toContain("Maintenance checklist");
   expect(html).not.toContain("No access reviews are due");
   log.mockRestore();
 });

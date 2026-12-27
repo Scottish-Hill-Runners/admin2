@@ -1,0 +1,139 @@
+- id: banking
+  name: Banking
+  purpose: Bank account management.
+  notes: |-
+    TBD: record the name of the bank used by SHR.
+- id: sientries
+  name: SiEntries
+  purpose: Managing SHR membership.
+  url: https://www.sientries.co.uk/event_series.php?series_id=601
+  notes: SHR membership is managed through SiEntries.
+- id: cloudflare
+  name: Cloudflare
+  purpose: Public site hosting.
+  url: https://dash.cloudflare.com/
+  notes: |-
+    Hosts the public (static) site, a small auxiliary worker, and the services
+    database.
+
+    * The main Cloudflare worker ("site-builder") is linked to the
+      https://github.com/Scottish-Hill-Runners/site-builder repository;
+      any code change automatically triggers a rebuild.
+    * Changing the https://github.com/Scottish-Hill-Runners/contents repository
+      also triggers a rebuild, in this case via a GitHub workflow. To allow
+      this, contents repo needs a Deploy Hook from Cloudflare, stored as
+      `CLOUDFLARE_DEPLOY_HOOK_URL` in the contents repository's Actions secrets.
+    * Cloudflare also has a small "shr-os-tiles" worker that secures the API
+      keys for OS Maps and MapTiler (and applies a rate limiter to prevent
+      abuse). The Cloudflare "site-builder" needs environment variables
+      `OS_TILE_PROXY_URL` and `MAPTILER_TILE_PROXY_URL` set to the URL for this
+      worker (both currently use the same URL).
+    * We use a D1 database for recording who has access to the various services.
+- id: github
+  name: GitHub
+  purpose: Site builder, contents repository and admin site sign-in.
+  url: https://github.com/Scottish-Hill-Runners
+  notes: |-
+    This is the heart of the SHR codebase and content management. It contains
+    three primary source repositories:
+
+    * https://github.com/Scottish-Hill-Runners/site-builder
+      building this project creates a new public site from the contents
+      repository;
+    * https://github.com/Scottish-Hill-Runners/contents
+      this is where the site contents lives, the input to site-builder;
+    * https://github.com/Scottish-Hill-Runners/admin2
+      (this site). Manages updates to the contents repository.
+
+    GitHub is also used for authentication for the admin site.
+- id: vercel
+  name: Vercel
+  purpose: Admin hosting.
+  url: https://vercel.com/dashboard
+  notes: |-
+    This is where admin.scottishhillrunners.uk is hosted.
+
+    Admin provides a unified interface for all GitHub contents updates, and can
+    trigger re-publication of the site. Updates include:
+
+    * Processing email updates from Resend.
+    * Managing pictures and documents on Cloudinary
+    * Refreshing the Facebook feed.
+
+    Admin uses two Vercel storage databases:
+
+    * Global Config Store, for tracking the status of email updates;
+    * Blob Store, for caching Cloudinary indexes.
+
+    Administrators must have an account on GitHub and be included
+    in the `ADMIN_GITHUB_LOGINS` list.
+- id: fasthosts
+  name: Fasthosts
+  purpose: Domain registration and SHR email management.
+  url: https://www.fasthosts.co.uk/
+  notes: |-
+    The scottishhillrunners.uk domains are managed here.
+    Also hosts SHR email accounts.
+
+    The keystone "webmaster@scottishhillrunners.uk" account is managed here.
+    This is the primary owner and recovery email for GitHub, Vercel, Cloudinary,
+    Resend, OS Maps, and MapTiler accounts. Access should be carefully
+    controlled, and the password rotated following any change in administrators.
+- id: os-maps
+  name: OS Maps
+  purpose: Ordnance Survey map tiles on the public site.
+  url: https://osdatahub.os.uk/
+  notes: |-
+    Provides Ordnance Survey map tiles for the public site. Access requires a
+    valid OS Maps API key. The key has no expiry, but if it ever gets
+    compromised regenerate and update the Cloudinary worker using e.g.
+
+      `npx wrangler@4 secret put OS_MAPS_API_KEY --config workers/os-tiles/wrangler.jsonc`,
+- id: maptiler
+  name: MapTiler
+  purpose: Terrain data for route maps.
+  url: https://cloud.maptiler.com/account/keys/
+  notes: |-
+    Provides terrain data for route maps on the public site. Access requires a
+    valid MapTiler API key. The key has no expiry, but if it ever gets
+    compromised regenerate and update the Cloudinary worker using e.g.
+
+      `npx wrangler@4 secret put MAPTILER_API_KEY --config workers/os-tiles/wrangler.jsonc`
+- id: facebook
+  name: Facebook
+  purpose: Facebook posts.
+  url: https://developers.facebook.com/apps/
+  notes: |-
+    The admin site can mirror posts on the public site.
+    This requires the following environment variables:
+
+    * `FACEBOOK_APP_ID`
+    * `FACEBOOK_PAGE_ID`
+    * `FACEBOOK_PAGE_ACCESS_TOKEN`
+    * `FACEBOOK_APP_SECRET`.
+
+    The `FACEBOOK_PAGE_ACCESS_TOKEN` may need periodic refreshing.
+    The `FACEBOOK_APP_SECRET` would only need updating if it ever got exposed.
+- id: resend
+  name: Resend
+  purpose: Incoming content-update email.
+  url: https://resend.com/
+  notes: |-
+    Resend stores update emails for 30 days. The admin site reads these, keeping
+    track of which emails have been processed using a Vercel Blob store.
+
+    Resend provides an email domain, and the public site picks this up from the
+    `NEXT_PUBLIC_CORRECTIONS_EMAIL_DOMAIN` environment variable.
+
+    The admin site needs `RESEND_API_KEY` set as an environment variable,
+    in order to read incoming emails.
+- id: cloudinary
+  name: Cloudinary
+  purpose: Media storage and delivery.
+  url: https://console.cloudinary.com/
+  notes: |-
+    Stores and delivers media for the public site.
+    Read access is public; the public site just needs `CLOUDINARY_CLOUD_NAME`.
+
+    The admin site needs an API key with write access (`CLOUDINARY_WEBHOOK_SECRET`)
+    to be set as an environment variable, in order to upload new assets.
